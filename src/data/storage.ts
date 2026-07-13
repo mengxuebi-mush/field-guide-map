@@ -2,11 +2,32 @@ import type { Store } from './types'
 import { DEMO_STORES } from './stores'
 
 const KEY = 'coldbrewmap_stores'
+const VERSION_KEY = 'coldbrewmap_stores_version'
+
+// Cheap content hash so a new deploy's demo data replaces a visitor's stale
+// localStorage cache instead of being shadowed by it forever.
+function hashString(str: string): string {
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0
+  }
+  return hash.toString(36)
+}
+
+const DATA_VERSION = hashString(JSON.stringify(DEMO_STORES))
 
 export function loadStores(_isAdmin = false): Store[] {
   const raw = localStorage.getItem(KEY)
-  if (!raw) {
-    saveStores(DEMO_STORES)
+  const storedVersion = localStorage.getItem(VERSION_KEY)
+  if (!raw || storedVersion !== DATA_VERSION) {
+    // Refresh the local cache only — must not hit /api/save-stores here,
+    // or a stale in-memory bundle would overwrite stores.json on disk.
+    try {
+      localStorage.setItem(KEY, JSON.stringify(DEMO_STORES))
+      localStorage.setItem(VERSION_KEY, DATA_VERSION)
+    } catch {
+      console.warn('localStorage quota exceeded — data not persisted locally')
+    }
     return DEMO_STORES
   }
   try {
@@ -19,6 +40,7 @@ export function loadStores(_isAdmin = false): Store[] {
 export function saveStores(stores: Store[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(stores))
+    localStorage.setItem(VERSION_KEY, DATA_VERSION)
   } catch {
     console.warn('localStorage quota exceeded — data not persisted locally')
   }
