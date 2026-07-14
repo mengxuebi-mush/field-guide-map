@@ -561,17 +561,10 @@ function MobileCoverPage() {
   return (
     <div className="relative w-full overflow-hidden" style={{ aspectRatio: '896 / 1200' }}>
       <img
-        src="./cover_mobile.png"
+        src="./cover_mobile1.png"
         alt="San Diego Cold Brew Map cover"
         className="absolute inset-0 w-full h-full object-cover"
       />
-      <div className="absolute inset-0 flex items-center justify-center px-8">
-        <h1
-          className="font-display text-5xl font-bold text-paper leading-tight text-center [-webkit-text-stroke:2px_theme(colors.ink)] [text-shadow:3px_3px_0_theme(colors.ink)]"
-        >
-          San Diego Cold Brew Map
-        </h1>
-      </div>
     </div>
   )
 }
