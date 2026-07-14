@@ -5,6 +5,12 @@ import { resolve } from 'path'
 
 export default defineConfig({
   base: './',
+  // The RedNote mini-tool container forbids fetch(). Our single-chunk build has
+  // no modulepreload links, so Vite's polyfill (its only fetch call) is dead
+  // code — drop it for the offline miniapp bundle.
+  build: process.env.VITE_MINIAPP === 'true'
+    ? { modulePreload: { polyfill: false } }
+    : {},
   server: {
     watch: {
       ignored: ['**/src/data/stores.json'],
