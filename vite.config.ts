@@ -4,6 +4,7 @@ import { writeFileSync, mkdirSync, existsSync } from 'fs'
 import { resolve } from 'path'
 
 export default defineConfig({
+  base: './',
   server: {
     watch: {
       ignored: ['**/src/data/stores.json'],
@@ -28,7 +29,7 @@ export default defineConfig({
               writeFileSync(resolve(photosDir, filename), Buffer.from(base64, 'base64'))
               res.statusCode = 200
               res.setHeader('Content-Type', 'application/json')
-              res.end(JSON.stringify({ ok: true, url: `/photos/${filename}` }))
+              res.end(JSON.stringify({ ok: true, url: `./photos/${filename}` }))
             } catch {
               res.statusCode = 400
               res.end(JSON.stringify({ ok: false }))

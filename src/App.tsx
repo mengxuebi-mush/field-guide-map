@@ -10,6 +10,9 @@ import Book, { type BookHandle, type BookPage, type BookBackdrop } from './compo
 
 const params = new URLSearchParams(window.location.search)
 const CARDS_PER_PAGE = 6
+// The offline miniapp build runs in a sandbox that blocks outbound navigation
+// (window.open / target="_blank" / external hrefs), so those links are inert there.
+const IS_MINIAPP = import.meta.env.VITE_MINIAPP === 'true'
 const backdropParam = params.get('backdrop')
 const BACKDROP: BookBackdrop = backdropParam === 'desk' || backdropParam === 'cream' ? backdropParam : 'dark'
 
@@ -114,7 +117,7 @@ export default function App() {
       content: (
         <RegionalMapPage
           region="north"
-          mapSrc="/map_north.png"
+          mapSrc="./map_north.png"
           stores={stores}
           isAdmin={isAdmin}
           placingStore={placingStore}
@@ -129,7 +132,7 @@ export default function App() {
       content: (
         <RegionalMapPage
           region="south"
-          mapSrc="/map_south.png"
+          mapSrc="./map_south.png"
           stores={stores}
           isAdmin={isAdmin}
           placingStore={placingStore}
@@ -160,7 +163,7 @@ export default function App() {
 
       {/* Mobile: vertical scroll layout */}
       <div className="md:hidden bg-paper bg-texture min-h-screen font-serif text-ink">
-        <CoverPage />
+        <MobileCoverPage />
 
         <section className="page-section px-6 py-16">
           <div className="flex items-end justify-between mb-8">
@@ -191,9 +194,41 @@ export default function App() {
         </section>
 
         <section id="map-section" className="page-section px-6 py-16">
-          <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">The Map</h2>
-          <p className="font-mono text-xs text-sepia tracking-widest uppercase mb-6">— San Diego, CA</p>
-          <p className="font-serif italic text-sm text-ink/60">View the full guide on desktop for the interactive regional maps.</p>
+          <div className="flex items-end justify-between mb-6">
+            <div>
+              <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">The Map</h2>
+              <p className="font-mono text-xs text-sepia tracking-widest uppercase">— San Diego, CA</p>
+            </div>
+            {SITE_CONFIG.googleMapsUrl && !IS_MINIAPP && (
+              <a href={SITE_CONFIG.googleMapsUrl} target="_blank" rel="noopener noreferrer"
+                className="font-mono text-[10px] tracking-widest uppercase text-terracotta hover:text-ink transition-colors underline underline-offset-4">
+                Google Maps ↗
+              </a>
+            )}
+          </div>
+
+          <div className="mb-8">
+            <MobileRegionalMap
+              region="north"
+              mapSrc="./map_north.png"
+              stores={stores}
+              isAdmin={isAdmin}
+              placingStore={placingStore}
+              onPlace={handlePlace}
+              onStartPlace={handleStartPlace}
+            />
+          </div>
+          <div>
+            <MobileRegionalMap
+              region="south"
+              mapSrc="./map_south.png"
+              stores={stores}
+              isAdmin={isAdmin}
+              placingStore={placingStore}
+              onPlace={handlePlace}
+              onStartPlace={handleStartPlace}
+            />
+          </div>
         </section>
       </div>
 
@@ -300,7 +335,7 @@ function RegionalMapPage({
         <div className="flex items-center gap-4">
           <span className="font-display text-xl font-bold text-paper leading-none tracking-wide">San Diego Cold Brew Map</span>
         </div>
-        {SITE_CONFIG.googleMapsUrl && (
+        {SITE_CONFIG.googleMapsUrl && !IS_MINIAPP && (
           <a href={SITE_CONFIG.googleMapsUrl} target="_blank" rel="noopener noreferrer"
             className="font-mono text-[9px] tracking-widest uppercase text-paper/70 hover:text-paper transition-colors">
             Google Maps ↗
@@ -318,95 +353,175 @@ function RegionalMapPage({
         </div>
       )}
 
-      {/* body: 2 columns */}
-      <div className="flex-1 min-h-0 flex gap-0">
-        {/* map column (~65%) */}
-        <div className="flex-[65] min-w-0 p-6 flex flex-col justify-center">
-          <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-3">— {title}</p>
-          <div
-            ref={mapRef}
-            onClick={handleMapClick}
-            className={`relative w-full border border-dashed border-sepia/40 overflow-hidden ${isPlacingHere ? 'cursor-crosshair' : ''}`}
-            style={{ aspectRatio: '4/3' }}
-          >
-            <img src={mapSrc} alt={title} className="absolute inset-0 w-full h-full object-cover" />
-            {regionStores.filter(s => s.mapCoords).map(store => {
-              const { x = 0, y = 0 } = store.mapCoords!
-              return (
-                <button
-                  key={store.id}
-                  type="button"
-                  onClick={e => { if (!isAdmin) return; e.stopPropagation(); onStartPlace(store) }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 ${isAdmin ? 'hover:scale-110 cursor-pointer' : 'cursor-default'}`}
-                  style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
-                  title={`${store.mapNumber} · ${store.name}`}
-                >
-                  <div className="relative w-7 h-7">
-                    {store.isChain && (
-                      <>
-                        <div className="absolute inset-0 rounded-full bg-terracotta border-2 border-ink translate-x-[6px] translate-y-[6px] opacity-80" />
-                        <div className="absolute inset-0 rounded-full bg-terracotta border-2 border-ink translate-x-[3px] translate-y-[3px] opacity-90" />
-                      </>
-                    )}
-                    <div className="relative w-7 h-7 rounded-full bg-terracotta border-2 border-ink shadow-sm flex items-center justify-center">
-                      <span className="font-mono text-[10px] font-bold text-paper leading-none">{store.mapNumber}</span>
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+      <MapAndLegend
+        title={title}
+        mapSrc={mapSrc}
+        mapRef={mapRef}
+        onMapClick={handleMapClick}
+        isPlacingHere={isPlacingHere}
+        regionStores={regionStores}
+        isAdmin={isAdmin}
+        onStartPlace={onStartPlace}
+      />
+    </div>
+  )
+}
 
-        {/* legend column (~35%) */}
-        <div className="flex-[35] min-w-0 border-l border-dashed border-ink/15 p-6 flex flex-col overflow-y-auto">
-          {/* pin-type key */}
-          <div className="pb-4 mb-4 border-b border-dashed border-ink/15">
-            <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-3">Key</p>
-            <div className="flex items-center gap-5 flex-wrap">
-              <div className="flex items-center gap-2">
-                <div className="relative shrink-0 w-4 h-4">
-                  <div className="relative w-4 h-4 rounded-full bg-terracotta border border-ink" />
+// Mobile scroll layout's map section: same map + legend as the desktop book
+// page, minus the page banner chrome, with the legend stacked below the map.
+function MobileRegionalMap({
+  region,
+  mapSrc,
+  stores,
+  isAdmin,
+  placingStore,
+  onPlace,
+  onStartPlace,
+}: {
+  region: 'north' | 'south'
+  mapSrc: string
+  stores: Store[]
+  isAdmin: boolean
+  placingStore: Store | null
+  onPlace: (id: string, coords: { x: number; y: number }) => void
+  onStartPlace: (store: Store) => void
+}) {
+  const mapRef = useRef<HTMLDivElement>(null)
+  const regionStores = stores.filter(s => s.region === region).sort((a, b) => a.mapNumber - b.mapNumber)
+  const isPlacingHere = placingStore?.region === region
+
+  function handleMapClick(e: React.MouseEvent) {
+    if (!isPlacingHere || !mapRef.current || !onPlace) return
+    const rect = mapRef.current.getBoundingClientRect()
+    onPlace(placingStore!.id, {
+      x: (e.clientX - rect.left) / rect.width,
+      y: (e.clientY - rect.top) / rect.height,
+    })
+  }
+
+  const title = region === 'north' ? 'North San Diego' : 'South San Diego'
+
+  return (
+    <MapAndLegend
+      title={title}
+      mapSrc={mapSrc}
+      mapRef={mapRef}
+      onMapClick={handleMapClick}
+      isPlacingHere={isPlacingHere}
+      regionStores={regionStores}
+      isAdmin={isAdmin}
+      onStartPlace={onStartPlace}
+    />
+  )
+}
+
+function MapAndLegend({
+  title,
+  mapSrc,
+  mapRef,
+  onMapClick,
+  isPlacingHere,
+  regionStores,
+  isAdmin,
+  onStartPlace,
+}: {
+  title: string
+  mapSrc: string
+  mapRef: React.RefObject<HTMLDivElement | null>
+  onMapClick: (e: React.MouseEvent) => void
+  isPlacingHere: boolean
+  regionStores: Store[]
+  isAdmin: boolean
+  onStartPlace: (store: Store) => void
+}) {
+  return (
+    <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-0">
+      {/* map column (~65% on desktop) */}
+      <div className="md:flex-[65] min-w-0 py-2 md:p-6 flex flex-col justify-center">
+        <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-3">— {title}</p>
+        <div
+          ref={mapRef}
+          onClick={onMapClick}
+          className={`relative w-full border border-dashed border-sepia/40 overflow-hidden ${isPlacingHere ? 'cursor-crosshair' : ''}`}
+          style={{ aspectRatio: '4/3' }}
+        >
+          <img src={mapSrc} alt={title} className="absolute inset-0 w-full h-full object-cover" />
+          {regionStores.filter(s => s.mapCoords).map(store => {
+            const { x = 0, y = 0 } = store.mapCoords!
+            return (
+              <button
+                key={store.id}
+                type="button"
+                onClick={e => { if (!isAdmin) return; e.stopPropagation(); onStartPlace(store) }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 ${isAdmin ? 'hover:scale-110 cursor-pointer' : 'cursor-default'}`}
+                style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+                title={`${store.mapNumber} · ${store.name}`}
+              >
+                <div className="relative w-7 h-7">
+                  {store.isChain && (
+                    <>
+                      <div className="absolute inset-0 rounded-full bg-terracotta border-2 border-ink translate-x-[6px] translate-y-[6px] opacity-80" />
+                      <div className="absolute inset-0 rounded-full bg-terracotta border-2 border-ink translate-x-[3px] translate-y-[3px] opacity-90" />
+                    </>
+                  )}
+                  <div className="relative w-7 h-7 rounded-full bg-terracotta border-2 border-ink shadow-sm flex items-center justify-center">
+                    <span className="font-mono text-[10px] font-bold text-paper leading-none">{store.mapNumber}</span>
+                  </div>
                 </div>
-                <span className="font-serif text-xs text-ink">Independent</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* legend column — below the map on mobile, beside it (~35%) on desktop */}
+      <div className="md:flex-[35] min-w-0 border-t md:border-t-0 md:border-l border-dashed border-ink/15 p-4 md:p-6 flex flex-col md:overflow-y-auto">
+        {/* pin-type key */}
+        <div className="pb-4 mb-4 border-b border-dashed border-ink/15">
+          <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-3">Key</p>
+          <div className="flex items-center gap-5 flex-wrap">
+            <div className="flex items-center gap-2">
+              <div className="relative shrink-0 w-3 h-3 md:w-4 md:h-4">
+                <div className="relative w-3 h-3 md:w-4 md:h-4 rounded-full bg-terracotta border border-ink" />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="relative shrink-0 w-4 h-4 mr-[5px]">
-                  <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[4px] translate-y-[4px] opacity-80" />
-                  <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[2px] translate-y-[2px] opacity-90" />
-                  <div className="relative w-4 h-4 rounded-full bg-terracotta border border-ink" />
-                </div>
-                <span className="font-serif text-xs text-ink">Chain</span>
+              <span className="font-serif text-xs text-ink">Independent</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative shrink-0 w-3 h-3 md:w-4 md:h-4 mr-[5px]">
+                <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[3px] translate-y-[3px] md:translate-x-[4px] md:translate-y-[4px] opacity-80" />
+                <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[1.5px] translate-y-[1.5px] md:translate-x-[2px] md:translate-y-[2px] opacity-90" />
+                <div className="relative w-3 h-3 md:w-4 md:h-4 rounded-full bg-terracotta border border-ink" />
               </div>
+              <span className="font-serif text-xs text-ink">Chain</span>
             </div>
           </div>
-          <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-4">Legend</p>
-          {regionStores.length === 0 ? (
-            <p className="font-serif italic text-xs text-ink/40">No stores assigned to this region yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {regionStores.map(store => (
-                <div key={store.id} className="flex items-start gap-3">
-                  <div className="relative shrink-0 w-6 h-6 mt-0.5">
-                    {store.isChain && (
-                      <>
-                        <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[4px] translate-y-[4px] opacity-80" />
-                        <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[2px] translate-y-[2px] opacity-90" />
-                      </>
-                    )}
-                    <div className="relative w-6 h-6 rounded-full bg-terracotta border border-ink flex items-center justify-center">
-                      <span className="font-mono text-[9px] font-bold text-paper">{store.mapNumber}</span>
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-display text-sm font-bold text-ink leading-tight truncate">{store.name}</p>
-                    <p className="font-mono text-[9px] tracking-widest uppercase text-sepia">{store.neighborhood}</p>
+        </div>
+        <p className="font-mono text-[10px] tracking-widest uppercase text-sepia mb-4">Legend</p>
+        {regionStores.length === 0 ? (
+          <p className="font-serif italic text-xs text-ink/40">No stores assigned to this region yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {regionStores.map(store => (
+              <div key={store.id} className="flex items-start gap-3">
+                <div className="relative shrink-0 w-5 h-5 md:w-6 md:h-6 mt-0.5">
+                  {store.isChain && (
+                    <>
+                      <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[3px] translate-y-[3px] md:translate-x-[4px] md:translate-y-[4px] opacity-80" />
+                      <div className="absolute inset-0 rounded-full bg-terracotta border border-ink translate-x-[1.5px] translate-y-[1.5px] md:translate-x-[2px] md:translate-y-[2px] opacity-90" />
+                    </>
+                  )}
+                  <div className="relative w-5 h-5 md:w-6 md:h-6 rounded-full bg-terracotta border border-ink flex items-center justify-center">
+                    <span className="font-mono text-[9px] font-bold text-paper">{store.mapNumber}</span>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-bold text-ink leading-tight truncate">{store.name}</p>
+                  <p className="font-mono text-[9px] tracking-widest uppercase text-sepia">{store.neighborhood}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -423,16 +538,39 @@ function ColophonPage() {
         </p>
         <p className="font-serif text-lg text-paper mt-6 tracking-wide">
           By{' '}
-          <a
-            href="https://x.com/MengxueBi"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline decoration-sepia/60 underline-offset-4 hover:text-sepia transition-colors"
-          >
-            @MengxueBi
-          </a>
+          {IS_MINIAPP ? (
+            <span className="underline decoration-sepia/60 underline-offset-4">@MengxueBi</span>
+          ) : (
+            <a
+              href="https://x.com/MengxueBi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-sepia/60 underline-offset-4 hover:text-sepia transition-colors"
+            >
+              @MengxueBi
+            </a>
+          )}
           , San Diego
         </p>
+      </div>
+    </div>
+  )
+}
+
+function MobileCoverPage() {
+  return (
+    <div className="relative w-full overflow-hidden" style={{ aspectRatio: '896 / 1200' }}>
+      <img
+        src="./cover_mobile.png"
+        alt="San Diego Cold Brew Map cover"
+        className="absolute inset-0 w-full h-full object-cover"
+      />
+      <div className="absolute inset-0 flex items-center justify-center px-8">
+        <h1
+          className="font-display text-5xl font-bold text-paper leading-tight text-center [-webkit-text-stroke:2px_theme(colors.ink)] [text-shadow:3px_3px_0_theme(colors.ink)]"
+        >
+          San Diego Cold Brew Map
+        </h1>
       </div>
     </div>
   )
