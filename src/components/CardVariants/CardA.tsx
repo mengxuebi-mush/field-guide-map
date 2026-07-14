@@ -4,7 +4,7 @@ interface Props {
   store: Store
 }
 
-function StickerPlaceholder() {
+export function StickerPlaceholder() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="w-14 h-14 text-sepia/30">
       <path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4zM6 1v3M10 1v3M14 1v3" strokeLinecap="round" />
@@ -12,7 +12,7 @@ function StickerPlaceholder() {
   )
 }
 
-function AxisRow({ label, value }: { label: string; value: number }) {
+export function AxisRow({ label, value }: { label: string; value: number }) {
   const pct = ((value - 1) / 4) * 100
   return (
     <div className="flex items-center gap-2">

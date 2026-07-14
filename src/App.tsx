@@ -1,15 +1,17 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { loadStores, saveStores } from './data/storage'
 import { SITE_CONFIG } from './data/config'
 import type { Store } from './data/types'
 import CoverPage from './components/CoverPage/CoverPage'
 import CardA from './components/CardVariants/CardA'
+import MobileCard from './components/CardVariants/MobileCard'
 import AdminPanel from './components/AdminPanel/AdminPanel'
 import Demo from './components/Demo/Demo'
 import Book, { type BookHandle, type BookPage, type BookBackdrop } from './components/Book/Book'
 
 const params = new URLSearchParams(window.location.search)
 const CARDS_PER_PAGE = 6
+const MOBILE_QUERY = '(max-width: 767px)'
 // The offline miniapp build runs in a sandbox that blocks outbound navigation
 // (window.open / target="_blank" / external hrefs), so those links are inert there.
 const IS_MINIAPP = import.meta.env.VITE_MINIAPP === 'true'
@@ -27,6 +29,18 @@ export default function App() {
   const [editingStore, setEditingStore] = useState<Store | null>(null)
   const [placingStore, setPlacingStore] = useState<Store | null>(null)
   const bookRef = useRef<BookHandle>(null)
+
+  // Render only one Book at a time so its keyboard/swipe listeners and flip
+  // state don't run twice. `hidden md:block` alone would mount both.
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
+  )
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY)
+    const onChange = () => setIsMobile(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   function handleSave(updated: Store) {
     const exists = stores.some(s => s.id === updated.id)
@@ -48,11 +62,10 @@ export default function App() {
   function handleStartPlace(store: Store) {
     setPlacingStore(store)
     setEditingStore(null)
-    const isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
-    if (isDesktop && bookRef.current) {
-      bookRef.current.goToPage(store.region === 'south' ? 'map-south' : 'map-north')
-    } else {
+    if (isMobile) {
       document.getElementById('map-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      bookRef.current?.goToPage(`map-${store.region === 'south' ? 'south' : 'north'}`)
     }
   }
 
@@ -156,81 +169,79 @@ export default function App() {
 
   return (
     <>
-      {/* Desktop: book layout */}
-      <div className="hidden md:block">
-        <Book ref={bookRef} pages={bookPages} adminToolbar={adminToolbar} backdrop={BACKDROP} />
-      </div>
-
-      {/* Mobile: vertical scroll layout */}
-      <div className="md:hidden bg-paper bg-texture min-h-screen font-serif text-ink">
-        <MobileCoverPage />
-
-        <section className="page-section px-6 py-16">
-          <div className="flex items-end justify-between mb-8">
-            <div>
-              <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">Field Notes</h2>
-              <p className="font-mono text-xs text-sepia tracking-widest uppercase">— Ranked by Mushroom</p>
-            </div>
-            {isAdmin && (
-              <button
-                onClick={handleNew}
-                className="font-mono text-[10px] tracking-widest uppercase bg-ink text-paper px-3 py-2 rounded-sm hover:bg-ink transition-colors"
-              >
-                + New
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 border-l border-t border-dashed border-ink/15">
-            {sortedStores.map(store => (
-              <div
-                key={store.id}
-                className={`border-r border-b border-dashed border-ink/15 ${isAdmin ? 'cursor-pointer hover:bg-ink/5' : ''}`}
-                onClick={isAdmin ? () => setEditingStore(store) : undefined}
-              >
-                <CardA store={store} />
+      {isMobile ? (
+        // Mobile: a paper-roll cover overlay that opens to reveal the scrolling guide.
+        <MobileGuide>
+          <section className="px-5 pt-14 pb-12">
+            <div className="flex items-end justify-between mb-6">
+              <div>
+                <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">Field Notes</h2>
+                <p className="font-mono text-xs text-sepia tracking-widest uppercase">— Ranked by Mushroom</p>
               </div>
-            ))}
-          </div>
-        </section>
-
-        <section id="map-section" className="page-section px-6 py-16">
-          <div className="flex items-end justify-between mb-6">
-            <div>
-              <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">The Map</h2>
-              <p className="font-mono text-xs text-sepia tracking-widest uppercase">— San Diego, CA</p>
+              {isAdmin && (
+                <button
+                  onClick={handleNew}
+                  className="font-mono text-[10px] tracking-widest uppercase bg-ink text-paper px-3 py-2 rounded-sm hover:bg-ink transition-colors shrink-0"
+                >
+                  + New
+                </button>
+              )}
             </div>
-            {SITE_CONFIG.googleMapsUrl && !IS_MINIAPP && (
-              <a href={SITE_CONFIG.googleMapsUrl} target="_blank" rel="noopener noreferrer"
-                className="font-mono text-[10px] tracking-widest uppercase text-terracotta hover:text-ink transition-colors underline underline-offset-4">
-                Google Maps ↗
-              </a>
-            )}
-          </div>
+            <div className="flex flex-col divide-y divide-dashed divide-ink/20">
+              {sortedStores.map(store => (
+                <div
+                  key={store.id}
+                  className={isAdmin ? 'cursor-pointer hover:bg-ink/5 transition-colors' : undefined}
+                  onClick={isAdmin ? () => setEditingStore(store) : undefined}
+                >
+                  <MobileCard store={store} />
+                </div>
+              ))}
+            </div>
+          </section>
 
-          <div className="mb-8">
-            <MobileRegionalMap
-              region="north"
-              mapSrc="./map_north.png"
-              stores={stores}
-              isAdmin={isAdmin}
-              placingStore={placingStore}
-              onPlace={handlePlace}
-              onStartPlace={handleStartPlace}
-            />
-          </div>
-          <div>
-            <MobileRegionalMap
-              region="south"
-              mapSrc="./map_south.png"
-              stores={stores}
-              isAdmin={isAdmin}
-              placingStore={placingStore}
-              onPlace={handlePlace}
-              onStartPlace={handleStartPlace}
-            />
-          </div>
-        </section>
-      </div>
+          <section id="map-section" className="px-5 py-12 border-t border-dashed border-ink/15">
+            <div className="flex items-end justify-between mb-6">
+              <div>
+                <h2 className="font-display text-5xl font-bold text-ink mb-1 leading-none">The Map</h2>
+                <p className="font-mono text-xs text-sepia tracking-widest uppercase">— San Diego, CA</p>
+              </div>
+              {SITE_CONFIG.googleMapsUrl && !IS_MINIAPP && (
+                <a href={SITE_CONFIG.googleMapsUrl} target="_blank" rel="noopener noreferrer"
+                  className="font-mono text-[10px] tracking-widest uppercase text-terracotta hover:text-ink transition-colors underline underline-offset-4 shrink-0">
+                  Google Maps ↗
+                </a>
+              )}
+            </div>
+
+            <div className="mb-10">
+              <MobileRegionalMap
+                region="north"
+                mapSrc="./map_north.png"
+                stores={stores}
+                isAdmin={isAdmin}
+                placingStore={placingStore}
+                onPlace={handlePlace}
+                onStartPlace={handleStartPlace}
+              />
+            </div>
+            <div>
+              <MobileRegionalMap
+                region="south"
+                mapSrc="./map_south.png"
+                stores={stores}
+                isAdmin={isAdmin}
+                placingStore={placingStore}
+                onPlace={handlePlace}
+                onStartPlace={handleStartPlace}
+              />
+            </div>
+          </section>
+        </MobileGuide>
+      ) : (
+        // Desktop: the landscape magazine book.
+        <Book ref={bookRef} pages={bookPages} adminToolbar={adminToolbar} backdrop={BACKDROP} />
+      )}
 
       {isAdmin && editingStore && (
         <AdminPanel
@@ -367,6 +378,8 @@ function RegionalMapPage({
   )
 }
 
+// Mobile book page: a full portrait spread of field-note cards, single
+// column, matching the desktop book's banner + paper feel.
 // Mobile scroll layout's map section: same map + legend as the desktop book
 // page, minus the page banner chrome, with the legend stacked below the map.
 function MobileRegionalMap({
@@ -557,14 +570,49 @@ function ColophonPage() {
   )
 }
 
-function MobileCoverPage() {
+// Mobile shell: the guide scrolls underneath, with a full-screen 9:16 cover
+// laid over it that unrolls (paper-roll) to reveal the guide. A "Cover" button
+// rolls it back closed. Body scroll is locked while the cover is down.
+function MobileGuide({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    document.body.style.overflow = open ? '' : 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [open])
+
   return (
-    <div className="relative w-full overflow-hidden" style={{ aspectRatio: '896 / 1200' }}>
-      <img
-        src="./cover_mobile1.png"
-        alt="San Diego Cold Brew Map cover"
-        className="absolute inset-0 w-full h-full object-cover"
-      />
+    <div className="bg-paper bg-texture min-h-screen font-serif text-ink">
+      {children}
+
+      {open && (
+        <button
+          type="button"
+          onClick={() => { window.scrollTo({ top: 0 }); setOpen(false) }}
+          className="fixed top-3 left-3 z-40 font-mono text-[10px] tracking-widest uppercase bg-paper/90 text-ink border border-ink/25 px-3 py-2 rounded-sm shadow-sm backdrop-blur-sm hover:bg-paper transition-colors"
+          aria-label="Back to cover"
+        >
+          ↩ Cover
+        </button>
+      )}
+
+      <div className={`mobile-cover-wrap${open ? ' is-open' : ''}`} aria-hidden={open}>
+        <button
+          type="button"
+          className="mobile-cover"
+          onClick={() => setOpen(true)}
+          tabIndex={open ? -1 : 0}
+          aria-label="Open the guide"
+        >
+          <img
+            src="./mobile_cover.png"
+            alt="San Diego Cold Brew Map cover"
+            className="w-full h-full object-cover"
+          />
+          <span className="mobile-cover__underside" aria-hidden="true" />
+          {!open && <span className="mobile-cover__hint">Tap to open ↗</span>}
+        </button>
+      </div>
     </div>
   )
 }

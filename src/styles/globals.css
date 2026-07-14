@@ -81,3 +81,78 @@
     position: relative;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+ * Mobile cover: a full-screen 9:16 overlay laid over the scrolling
+ * guide. It turns like a book page — hinged at the LEFT edge, the
+ * sheet flips over to the left (rotateY) to reveal the guide, and
+ * flips back via the "Cover" button. The shade along the turning
+ * (right) edge fakes the paper catching light as it lifts.
+ * ───────────────────────────────────────────────────────────── */
+.mobile-cover-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  perspective: 1600px;
+  perspective-origin: center center;
+  pointer-events: none;
+}
+
+.mobile-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 950ms cubic-bezier(0.55, 0.05, 0.28, 1);
+  will-change: transform;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: #FFF9ED;
+  pointer-events: auto;
+}
+
+/* Flip the page over to the left. */
+.mobile-cover-wrap.is-open .mobile-cover {
+  transform: rotateY(-165deg);
+  pointer-events: none;
+}
+
+/* Shade along the turning (right) edge, deepening as the page lifts. */
+.mobile-cover__underside {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to left, rgba(20, 10, 5, 0.5), rgba(20, 10, 5, 0) 45%);
+  opacity: 0;
+  transition: opacity 950ms ease;
+  pointer-events: none;
+}
+
+.mobile-cover-wrap.is-open .mobile-cover__underside {
+  opacity: 1;
+}
+
+.mobile-cover__hint {
+  position: absolute;
+  bottom: 1.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Courier Prime', 'Courier New', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #F5EBD6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  opacity: 0.85;
+  animation: mobile-cover-hint 2.4s ease-in-out infinite;
+}
+
+@keyframes mobile-cover-hint {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
